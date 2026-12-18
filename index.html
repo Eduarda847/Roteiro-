@@ -1041,15 +1041,19 @@ $('envBtn').onclick=async()=>{
     const nome=envPlan.nome,arq=nomeArq(nome),assunto=`Nota de débito – ${nome} – ${perTxt()} – ${brl(ds.reduce((s,e)=>s+(+e.valor||0),0))}`,texto=corpoTexto(ds,nome);
     lsSet('para',para.join(', '));
     const file=new File([envPlan.blob],arq,{type:envPlan.blob.type});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
+    const celular=matchMedia('(pointer:coarse)').matches;
+    let compartilhou=false;
+    if(celular&&navigator.canShare&&navigator.canShare({files:[file]})){
       if(!jaPronta){$('envMsg').textContent='Planilha pronta. Toque de novo em “Enviar planilha ao financeiro” para abrir o compartilhar.';btn.textContent='Enviar planilha ao financeiro';return}
-      try{await navigator.share({files:[file],title:assunto,text:`Para: ${para.join(', ')}\n\n`+texto})}
-      catch(e){if(e?.name==='AbortError'){$('envMsg').textContent='Envio cancelado.';btn.textContent='Enviar planilha ao financeiro';return}throw e}
-      $('envMsg').textContent=`Escolha o Outlook no compartilhar: a planilha vai anexada. Confira se o destinatário é ${para.join(', ')} antes de enviar.`;
-    }else{
+      try{await navigator.share({files:[file],title:assunto,text:`Para: ${para.join(', ')}\n\n`+texto});compartilhou=true}
+      catch(e){if(e?.name==='AbortError'){$('envMsg').textContent='Envio cancelado.';btn.textContent='Enviar planilha ao financeiro';return}/* compartilhar bloqueado: segue pelo download + e-mail */}
+      if(compartilhou)$('envMsg').textContent=`Escolha o Outlook no compartilhar: a planilha vai anexada. Confira se o destinatário é ${para.join(', ')} antes de enviar.`;
+    }
+    if(!compartilhou){
       baixa(envPlan.blob,arq);
-      location.href=`mailto:${para.join(',')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
-      $('envMsg').textContent=`A planilha “${arq}” foi baixada e o seu programa de e-mail abriu com tudo preenchido. Anexe a planilha e envie.`;
+      const mail=`mailto:${para.join(',')}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(texto)}`;
+      setTimeout(()=>{const a=document.createElement('a');a.href=mail;document.body.append(a);a.click();a.remove()},700);
+      $('envMsg').textContent=`A planilha “${arq}” foi baixada (pasta Downloads) e o seu e-mail vai abrir com destinatário, assunto e resumo preenchidos. Anexe a planilha e envie.`;
     }
     const t=Date.now();for(const e of ds){try{await db.doc(`${base}/despesas/${e.id}`).set({...e,enviadoEm:t})}catch{}}
     btn.textContent='Enviar de novo';
